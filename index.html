@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESL Reading Comprehension Practice</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #111827; /* bg-gray-900 */
+            color: #d1d5db; /* text-gray-300 */
+        }
+        .option-btn {
+            transition: all 0.2s ease-in-out;
+        }
+        .option-btn.selected {
+            transform: scale(1.02);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+        }
+        .correct-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            font-size: 3rem;
+            color: #22c55e; /* green-500 */
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .correct-indicator.show {
+            transform: translate(-50%, -50%) scale(1.5);
+            opacity: 1;
+        }
+        .correct-indicator.hide {
+            transform: translate(-50%, -50%) scale(0);
+            opacity: 0;
+        }
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background-color: #facc15;
+            opacity: 0;
+            animation: confetti-fall 3s ease-out forwards;
+        }
+        @keyframes confetti-fall {
+            0% {
+                transform: translateY(-100vh) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+        .level-up-card {
+            animation: grow-in 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes grow-in {
+            from {
+                opacity: 0;
+                transform: scale(0.5);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+        .points-animation {
+            position: absolute;
+            font-size: 1.5rem; /* 24px */
+            font-weight: bold;
+            color: #facc15; /* yellow-400 */
+            pointer-events: none;
+            animation: rise-and-fade 1.5s ease-out forwards;
+            z-index: 100;
+        }
+        @keyframes rise-and-fade {
+            0% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-70px);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="app" class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8">
+
+        <!-- Level Selection Screen -->
+        <div id="level-selection" class="w-full max-w-2xl text-center">
+            <h1 class="text-4xl font-bold text-white mb-2">Champion Reading Practice</h1>
+            <p class="text-lg text-gray-400 mb-8">Choose your level to begin.</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <button onclick="startLevel('beginner')" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-6 px-4 rounded-xl shadow-lg transform hover:scale-105 transition-transform duration-200">
+                    <span class="text-2xl">Beginner</span>
+                </button>
+                <button onclick="startLevel('intermediate')" class="bg-green-600 hover:bg-green-700 text-white font-bold py-6 px-4 rounded-xl shadow-lg transform hover:scale-105 transition-transform duration-200">
+                    <span class="text-2xl">Intermediate</span>
+                </button>
+                <button onclick="startLevel('advanced')" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-6 px-4 rounded-xl shadow-lg transform hover:scale-105 transition-transform duration-200">
+                    <span class="text-2xl">Advanced</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Comprehension Tool (Hidden by default) -->
+        <div id="comprehension-tool" class="hidden w-full max-w-4xl relative">
+            <!-- Header with Progress and Score -->
+            <div class="mb-6">
+                <div class="flex justify-between items-center mb-2">
+                    <div class="flex items-center gap-4">
+                         <button id="prev-level-button" onclick="goToPreviousLevel()" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">&larr; Prev</button>
+                         <h2 id="level-title" class="text-xl font-bold text-white capitalize"></h2>
+                         <button id="next-level-tool-button" onclick="goToNextLevelFromTool()" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">Next &rarr;</button>
+                    </div>
+                    <div class="text-lg font-semibold text-yellow-400">
+                        Score: <span id="score">0</span>
+                    </div>
+                </div>
+                <div class="w-full bg-gray-700 rounded-full h-4">
+                    <div id="progress-bar" class="bg-blue-600 h-4 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Passage and Questions -->
+            <div class="bg-gray-800 p-6 sm:p-8 rounded-2xl shadow-2xl">
+                <!-- Passage -->
+                <div class="mb-8">
+                    <h3 class="text-2xl font-semibold text-white mb-4">Reading Passage <span id="passage-number"></span></h3>
+                    <p id="passage-text" class="text-gray-300 leading-relaxed text-lg whitespace-pre-line"></p>
+                </div>
+
+                <!-- Questions -->
+                <div id="questions-container" class="space-y-6">
+                    <!-- Questions will be injected here by JavaScript -->
+                </div>
+            </div>
+             <!-- Next Button -->
+            <div class="mt-6 text-center">
+                <button id="next-button" onclick="nextPassage()" class="hidden bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-8 rounded-lg shadow-md transition-all duration-200 transform hover:scale-105">
+                    Next Passage &rarr;
+                </button>
+            </div>
+        </div>
+
+        <!-- Level Up Screen -->
+        <div id="level-up-screen" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+            <div class="level-up-card bg-gray-800 text-center p-10 rounded-2xl shadow-xl border border-yellow-400">
+                <h2 id="level-up-title" class="text-5xl font-extrabold text-yellow-300 mb-4">Level Complete!</h2>
+                <p class="text-xl text-gray-300 mb-2">Amazing work!</p>
+                <p class="text-xl text-gray-300 mb-8">Your score: <span id="final-score" class="font-bold text-white"></span></p>
+                <div class="flex justify-center gap-4">
+                     <button id="next-level-button" onclick="goToNextLevel()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg">Go to Next Level</button>
+                     <button onclick="restartApp()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg">Choose Another Level</button>
+                </div>
+            </div>
+        </div>
+        
+    </div>
+
+    <script>
+        // --- UTILITY FUNCTIONS ---
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]]; // Swap elements
+            }
+            return array;
+        }
+
+        const passages = {
+            beginner: [],
+            intermediate: [],
+            advanced: []
+        };
+        
+        // --- CONTENT GENERATION ---
+        function generateBeginnerContent() {
+            const topics = [
+                { 
+                    text: "This is my cat, Leo. He is black and very soft. Leo loves to play with his small toys. For dinner, he eats fish. He sleeps all day on his favorite bed. I love my cat.",
+                    questions: [
+                        { q: "What color is the cat?", o: ["Black", "White", "Brown", "Orange"], a: 0 },
+                        { q: "What does Leo love to do?", o: ["Sleep", "Play with toys", "Eat", "Run"], a: 1 },
+                        { q: "What does Leo eat for dinner?", o: ["Birds", "Mice", "Fish", "Milk"], a: 2 },
+                        { q: "Where does Leo sleep?", o: ["On the floor", "In a box", "On his favorite bed", "Outside"], a: 2 },
+                        { q: "(Inferential) How does the writer feel about Leo?", o: ["Sad", "Happy and caring", "Angry", "Scared"], a: 1 }
+                    ]
+                },
+                { 
+                    text: "Today is a sunny day. The sun is bright in the sky. I am going to the park. The park is big and green. I will play with my red ball. It is a fun day to be outside.",
+                    questions: [
+                        { q: "What is the weather like?", o: ["Rainy", "Cloudy", "Sunny", "Snowy"], a: 2 },
+                        { q: "Where is the person going?", o: ["To school", "To the park", "To the store", "Home"], a: 1 },
+                        { q: "What color is the ball?", o: ["Blue", "Green", "Yellow", "Red"], a: 3 },
+                        { q: "How is the park described?", o: ["Small and sandy", "Big and green", "Dark and scary", "Loud and busy"], a: 1 },
+                        { q: "(Inferential) What season is it most likely?", o: ["Winter", "Spring or Summer", "Autumn", "Holiday season"], a: 1 }
+                    ]
+                },
+                {
+                    text: "I go to a big school. My teacher is very kind. We read new books in class every day. She helps me when I don't understand something. I like learning new things at my school.",
+                     questions: [
+                        { q: "How is the school described?", o: ["Small", "New", "Big", "Old"], a: 2 },
+                        { q: "How is the teacher described?", o: ["Strict", "Kind", "Funny", "Quiet"], a: 1 },
+                        { q: "What do the students do every day?", o: ["Play games", "Sing songs", "Read new books", "Watch movies"], a: 2 },
+                        { q: "What does the teacher do?", o: ["Gives homework", "Helps the student", "Tells stories", "Plays music"], a: 1 },
+                        { q: "(Inferential) How does the student feel about school?", o: ["Bored", "Excited to learn", "Nervous", "Tired"], a: 1 }
+                    ]
+                },
+                {
+                    text: "My family is happy. My mom cooks delicious food. My dad works hard every day. I have a young sister, and we play games together. We love each other very much.",
+                     questions: [
+                        { q: "Who cooks delicious food?", o: ["Dad", "Sister", "Grandma", "Mom"], a: 3 },
+                        { q: "What does the dad do?", o: ["Plays games", "Works hard", "Cooks", "Sleeps"], a: 1 },
+                        { q: "Who does the writer play games with?", o: ["Mom", "Dad", "Friends", "Sister"], a: 3 },
+                        { q: "How is the family described?", o: ["Sad", "Big", "Happy", "Small"], a: 2 },
+                        { q: "(Inferential) What is important to this family?", o: ["Money", "Being together", "Watching TV", "Having a big house"], a: 1 }
+                    ]
+                },
+                 {
+                    text: "I have a red apple. It is a sweet and healthy snack. Apples grow on tall trees in an orchard. I like to eat an apple every day. My mom puts one in my lunchbox for school.",
+                     questions: [
+                        { q: "What color is the apple?", o: ["Green", "Yellow", "Red", "Blue"], a: 2 },
+                        { q: "How does the apple taste?", o: ["Sour", "Sweet", "Salty", "Spicy"], a: 1 },
+                        { q: "Where do apples grow?", o: ["On bushes", "Underground", "On tall trees", "In a garden"], a: 2 },
+                        { q: "What does the mom do with the apple?", o: ["Eats it", "Throws it away", "Sells it", "Puts it in a lunchbox"], a: 3 },
+                        { q: "(Inferential) Why is eating an apple a good choice?", o: ["It is expensive", "It is a popular fruit", "It tastes bad", "It is a healthy food"], a: 3 }
+                    ]
+                },
+                {
+                    text: "My dog is named Max. He has brown fur and a long tail. Max loves to run and catch his favorite yellow ball. He barks when he is excited. He is a very good boy.",
+                     questions: [
+                        { q: "What is the dog's name?", o: ["Leo", "Buddy", "Max", "Rocky"], a: 2 },
+                        { q: "What color is his fur?", o: ["Black", "White", "Yellow", "Brown"], a: 3 },
+                        { q: "What does Max love to catch?", o: ["A stick", "A red disc", "A yellow ball", "A toy mouse"], a: 2 },
+                        { q: "When does Max bark?", o: ["When he is sad", "When he is excited", "When he is sleeping", "When he is hungry"], a: 1 },
+                        { q: "(Inferential) The writer thinks Max is a...", o: ["Bad dog", "Funny dog", "Good dog", "Shy dog"], a: 2 }
+                    ]
+                },
+                {
+                    text: "We go to the beach on hot days. The sand is warm and the water is cool. I build sandcastles with my bucket and shovel. My brother likes to swim in the ocean waves. It's a fun place for the family.",
+                     questions: [
+                        { q: "When do they go to the beach?", o: ["On cold days", "At night", "On hot days", "In the winter"], a: 2 },
+                        { q: "What does the writer build?", o: ["A boat", "Sandcastles", "A house", "A tower"], a: 1 },
+                        { q: "What does the brother like to do?", o: ["Sleep on the sand", "Read a book", "Eat ice cream", "Swim in the waves"], a: 3 },
+                        { q: "How does the water feel?", o: ["Warm", "Hot", "Cool", "Dirty"], a: 2 },
+                        { q: "(Inferential) A bucket and shovel are used for...", o: ["Swimming", "Cooking", "Playing in the sand", "Fishing"], a: 2 }
+                    ]
+                },
+                {
+                    text: "It is my birthday today. I am having a party with my friends. We eat cake and ice cream. My friends bring me presents. We play fun games like musical chairs. I am very happy.",
+                     questions: [
+                        { q: "What special day is it?", o: ["Christmas", "A holiday", "A school day", "A birthday"], a: 3 },
+                        { q: "What do they eat at the party?", o: ["Pizza and soda", "Sandwiches", "Cake and ice cream", "Fruit and vegetables"], a: 2 },
+                        { q: "What do the friends bring?", o: ["Balloons", "Presents", "Books", "Flowers"], a: 1 },
+                        { q: "What is one game they play?", o: ["Hide and seek", "Tag", "Musical chairs", "Soccer"], a: 2 },
+                        { q: "(Inferential) How does the writer feel on this day?", o: ["Sad", "Tired", "Bored", "Happy"], a: 3 }
+                    ]
+                },
+                {
+                    text: "My favorite food is pizza. I like the cheese and the tomato sauce. Sometimes, I add pepperoni on top. My dad orders pizza for dinner on Fridays. A warm slice of pizza is delicious.",
+                     questions: [
+                        { q: "What is the favorite food?", o: ["Burgers", "Pizza", "Tacos", "Pasta"], a: 1 },
+                        { q: "What two things does the writer like on pizza?", o: ["Pepperoni and mushrooms", "Onions and peppers", "Cheese and tomato sauce", "Pineapple and ham"], a: 2 },
+                        { q: "When does the dad order pizza?", o: ["On Mondays", "On weekends", "For lunch", "On Fridays"], a: 3 },
+                        { q: "What is sometimes added on top?", o: ["Extra cheese", "Sausage", "Pepperoni", "Olives"], a: 2 },
+                        { q: "(Inferential) The writer finds pizza to be...", o: ["Disgusting", "Okay", "Delicious", "Too expensive"], a: 2 }
+                    ]
+                },
+                {
+                    text: "The sky is gray and it is raining outside. I cannot go to the park to play. Instead, I will stay inside. I can read my favorite book or draw a picture with my crayons. Staying home can be cozy and nice too.",
+                     questions: [
+                        { q: "What is the weather like?", o: ["Sunny", "Snowing", "Windy", "Raining"], a: 3 },
+                        { q: "Why can't the writer go to the park?", o: ["It is too hot", "It is dark", "It is raining", "The park is closed"], a: 2 },
+                        { q: "What is one thing the writer can do inside?", o: ["Watch TV", "Play video games", "Read a book", "Cook dinner"], a: 2 },
+                        { q: "What can the writer use to draw?", o: ["Pencils", "Markers", "Paint", "Crayons"], a: 3 },
+                        { q: "(Inferential) How does the writer feel about staying inside?", o: ["Angry", "Bored", "It can still be enjoyable", "Very sad"], a: 2 }
+                    ]
+                }
+            ];
+
+            let generatedPassages = [];
+            for (let i = 0; i < 30; i++) {
+                const t = topics[i % topics.length];
+                const p = {
+                    id: i + 1,
+                    text: t.text,
+                    questions: t.questions
+                };
+                generatedPassages.push(p);
+            }
+            passages.beginner = shuffleArray(generatedPassages);
+        }
+
+        function generateIntermediateContent() {
+             const topics = [
+                {
+                    text: "The water on Earth is always moving in a cycle. First, the sun heats up water in rivers, lakes, and oceans, turning it into a gas called water vapor. This process is called evaporation. The water vapor rises into the sky. As it gets higher and cooler, it turns back into tiny liquid water droplets, forming clouds. This is called condensation. When the clouds get too full, the water falls back to Earth as rain or snow. This is called precipitation. The water then collects in rivers and oceans, and the cycle starts all over again.",
+                    questions: [
+                        { q: "What is the process of water turning into a gas called?", o: ["Condensation", "Precipitation", "Evaporation", "Collection"], a: 2 },
+                        { q: "What are clouds made of?", o: ["Smoke and dust", "Tiny water droplets", "Hot air", "A type of gas"], a: 1 },
+                        { q: "What is it called when water falls from the clouds?", o: ["Evaporation", "The water cycle", "Condensation", "Precipitation"], a: 3 },
+                        { q: "What provides the energy for the water cycle to start?", o: ["The moon", "The wind", "The sun", "The clouds"], a: 2 },
+                        { q: "(Inferential) If you see a puddle of water disappear on a hot day, what most likely happened?", o: ["An animal drank it", "It soaked into the ground", "It evaporated", "It turned to ice"], a: 2 }
+                    ]
+                },
+                {
+                    text: "The Great Pyramid of Giza is one of the most famous landmarks in the world. Located in Egypt, it was built thousands of years ago as a tomb for the pharaoh Khufu. It is the largest of the three pyramids in Giza. For over 3,800 years, it was the tallest man-made structure in the world. The pyramid was built using millions of massive stone blocks, each weighing several tons. Historians are still amazed at how the ancient Egyptians built such a huge structure without modern technology.",
+                    questions: [
+                        { q: "For which pharaoh was the Great Pyramid built?", o: ["Tutankhamun", "Ramesses II", "Cleopatra", "Khufu"], a: 3 },
+                        { q: "What was the main purpose of the pyramid?", o: ["A palace", "A temple", "A tomb", "A fortress"], a: 2 },
+                        { q: "What material was used to build the majority of the pyramid?", o: ["Bricks", "Wood", "Massive stone blocks", "Concrete"], a: 2 },
+                        { q: "For how long was it the tallest man-made structure?", o: ["About 100 years", "Less than 500 years", "Over 3,800 years", "Exactly 1,000 years"], a: 2 },
+                        { q: "(Inferential) What does the pyramid's construction tell us about ancient Egyptians?", o: ["They were not good builders.", "They had modern cranes.", "They were highly organized and skilled.", "They lived simple lives."], a: 2 }
+                    ]
+                },
+                {
+                    text: "Honeybees are fascinating insects that create a sweet food called honey. Worker bees fly from flower to flower to collect a sugary liquid called nectar. They store this nectar in a special stomach. Back in the hive, they pass the nectar to other bees, who add special enzymes. They then store the mixture in a honeycomb and fan it with their wings to help water evaporate, making the mixture thicker. Once ready, they seal the honeycomb with wax, creating the honey we eat.",
+                    questions: [
+                        { q: "What is the sugary liquid bees collect from flowers?", o: ["Pollen", "Water", "Nectar", "Sap"], a: 2 },
+                        { q: "Where do bees store the honey in the hive?", o: ["In small jars", "Underground", "In a honeycomb", "In the queen's chamber"], a: 2 },
+                        { q: "How do the bees make the nectar thicker?", o: ["They heat it up", "They add more water", "They fan it with their wings", "They mix it with pollen"], a: 2 },
+                        { q: "What is added to the nectar to change it?", o: ["Pollen", "Enzymes", "Water", "Sugar"], a: 1 },
+                        { q: "(Inferential) Why is it important for bees to work together?", o: ["They get tired easily.", "Making honey is a complex, multi-step process.", "They like to stay in a group.", "The queen tells them to."], a: 1 }
+                    ]
+                },
+                {
+                    text: "Sea turtles are ancient reptiles that have lived on Earth for over 100 million years. A mother sea turtle comes ashore on a sandy beach to dig a nest and lay her eggs, usually at night. After a couple of months, the baby turtles, called hatchlings, break out of their shells. They must quickly crawl to the ocean to avoid predators like birds and crabs. The hatchlings that make it to the water will spend their entire lives in the sea, only returning to land if they are female and need to lay their own eggs.",
+                    questions: [
+                        { q: "Where does a mother sea turtle lay her eggs?", o: ["In the deep ocean", "On a rocky cliff", "In a nest on a sandy beach", "Among seaweed"], a: 2 },
+                        { q: "What are baby sea turtles called?", o: ["Tadpoles", "Calves", "Chicks", "Hatchlings"], a: 3 },
+                        { q: "What is the first major challenge for a hatchling?", o: ["Finding food", "Learning to swim", "Avoiding predators on the beach", "Staying warm"], a: 2 },
+                        { q: "Where do sea turtles spend most of their lives?", o: ["In the sea", "On the beach", "Near the shore", "In coastal caves"], a: 0 },
+                        { q: "(Inferential) Why does the mother turtle likely lay her eggs at night?", o: ["It is cooler at night.", "She can see better in the dark.", "There are fewer predators to see her.", "The sand is softer at night."], a: 2 }
+                    ]
+                },
+                {
+                    text: "The Northern Lights, or Aurora Borealis, are a spectacular natural light show visible in high-latitude regions. These beautiful dancing lights are created when electrically charged particles from the sun collide with gases in the Earth's atmosphere. The different colors are caused by different types of gas particles. Oxygen produces green and red light, while nitrogen produces blue and purple light. The result is a breathtaking display that looks like curtains of colorful light waving across the night sky.",
+                    questions: [
+                        { q: "What is the scientific name for the Northern Lights?", o: ["Solar Wind", "Atmospheric Collision", "Aurora Borealis", "Polar Glow"], a: 2 },
+                        { q: "Where do the charged particles come from?", o: ["The Earth's core", "The moon", "The sun", "Other planets"], a: 2 },
+                        { q: "What causes the different colors in the aurora?", o: ["The time of year", "The weather on Earth", "Collisions with different types of gas", "The temperature of the air"], a: 2 },
+                        { q: "What color does oxygen typically produce in the aurora?", o: ["Blue and purple", "Green and red", "White and yellow", "Orange and pink"], a: 1 },
+                        { q: "(Inferential) To see the Northern Lights, you should...", o: ["Go to a big city with bright lights.", "Travel far north, away from city lights.", "Look for them during the day.", "Travel near the equator."], a: 1 }
+                    ]
+                }
+            ];
+             let generatedPassages = [];
+             for (let i = 0; i < 20; i++) {
+                const t = topics[i % topics.length];
+                const p = {
+                    id: i + 1,
+                    text: t.text,
+                    questions: t.questions
+                };
+                generatedPassages.push(p);
+            }
+            passages.intermediate = shuffleArray(generatedPassages);
+        }
+        
+        function generateAdvancedContent() {
+             const topics = [
+                {
+                    text: "The invention of the printing press by Johannes Gutenberg around 1440 was a pivotal moment in human history. Before this, books were handwritten by scribes, a laborious process that made them rare and expensive. The printing press allowed for the mass production of written materials, drastically reducing their cost and making information accessible to a much broader audience. This dissemination of knowledge fueled the Renaissance, the Reformation, and the Age of Enlightenment, fundamentally changing the social and intellectual landscape of the world.",
+                    questions: [
+                        { q: "What was the primary method of creating books before the printing press?", o: ["Using typewriters", "Handwritten by scribes", "Oral tradition", "Engraving on stone"], a: 1 },
+                        { q: "What does the word 'dissemination' mean in this context?", o: ["The hiding of information", "The widespread distribution", "The creation of new ideas", "The critique of books"], a: 1 },
+                        { q: "What was the main economic impact of the printing press?", o: ["It made books more luxurious", "It increased the salary of scribes", "It drastically reduced the cost of books", "It had no effect on the economy"], a: 2 },
+                        { q: "Which of these historical periods was NOT fueled by the printing press?", o: ["The Renaissance", "The Reformation", "The Stone Age", "The Age of Enlightenment"], a: 2 },
+                        { q: "(Inferential) What is the main reason the printing press was so revolutionary?", o: ["It was a complex machine for its time.", "It democratized access to information.", "It was invented by a famous person.", "It made books look more uniform."], a: 1 }
+                    ]
+                },
+                {
+                    text: "The psychology of color explores how different hues can impact human mood and behavior. For example, warm colors like red and orange are often associated with energy, passion, and urgency, which is why they are frequently used for clearance sales. In contrast, cool colors like blue and green can evoke feelings of calmness and stability, making them popular choices for banks and healthcare companies. The effectiveness of color psychology in branding and marketing demonstrates a powerful connection between visual cues and our emotional responses.",
+                    questions: [
+                        { q: "What is the main idea of the passage?", o: ["Red is the most effective color.", "Marketing should only use warm colors.", "Different colors can influence feelings and actions.", "Blue is the color of stability."], a: 2 },
+                        { q: "Why might a company use the color red for a sale sign?", o: ["To create a feeling of calm", "To suggest luxury and quality", "To blend in with the background", "To create a sense of urgency"], a: 3 },
+                        { q: "Which industry often uses blue to promote a sense of stability?", o: ["Fast food restaurants", "Children's toy stores", "Healthcare companies", "Amusement parks"], a: 2 },
+                        { q: "According to the text, what do cool colors like green and blue evoke?", o: ["Excitement and speed", "Anger and warning", "Calmness and stability", "Joy and creativity"], a: 2 },
+                        { q: "(Inferential) A new meditation app would most likely use which color scheme for its branding?", o: ["Bright red and yellow", "Black and orange", "Cool blues and greens", "Neon pink and purple"], a: 2 }
+                    ]
+                },
+                {
+                    text: "The discovery of penicillin by Alexander Fleming in 1928 is a famous example of serendipity in science. Fleming returned from a holiday to find that a mold, Penicillium notatum, had contaminated one of his petri dishes containing bacteria. He observed that the bacteria could not grow in the area immediately surrounding the mold. This observation led him to isolate the substance responsible, which he named penicillin. It became the world's first antibiotic, saving countless lives and transforming medicine by giving doctors a tool to fight bacterial infections effectively.",
+                    questions: [
+                        { q: "How did Fleming discover the mold?", o: ["He was looking for it intentionally.", "It was a planned part of his experiment.", "It accidentally contaminated his equipment.", "A colleague recommended it to him."], a: 2 },
+                        { q: "What did Fleming observe on the petri dish?", o: ["The mold was helping the bacteria grow faster.", "The bacteria were changing color.", "The bacteria did not grow near the mold.", "The mold had no effect on the bacteria."], a: 2 },
+                        { q: "What does 'serendipity' mean in this context?", o: ["A carefully planned experiment", "A long and difficult process", "A fortunate and unplanned discovery", "A scientific failure"], a: 2 },
+                        { q: "What was the primary impact of penicillin on medicine?", o: ["It made surgeries more dangerous.", "It allowed doctors to fight bacterial infections.", "It was used to create new types of bacteria.", "It was only effective against the common cold."], a: 1 },
+                        { q: "(Inferential) What does Fleming's discovery demonstrate about scientific progress?", o: ["All discoveries are purely accidental.", "Progress only comes from following a strict plan.", "Careful observation of unexpected events can lead to breakthroughs.", "Only famous scientists can make important discoveries."], a: 2 }
+                    ]
+                },
+                {
+                    text: "A global supply chain is the complex network of organizations, people, activities, information, and resources involved in moving a product or service from supplier to customer. While highly efficient, this system is also vulnerable to disruption, as a problem in one part of the world can halt production elsewhere. For example, a shortage of a single electronic component from one country can delay the manufacturing of cars and electronics across the globe. This has led many experts to advocate for more resilient and diversified supply chains to mitigate risks from unforeseen events.",
+                    questions: [
+                        { q: "What is the main purpose of a supply chain?", o: ["To exclusively sell products locally", "To move a product from supplier to customer", "To increase the cost of a product", "To store products indefinitely"], a: 1 },
+                        { q: "What is the primary vulnerability of a global supply chain discussed in the text?", o: ["It is too slow.", "It is too expensive.", "It is easily disrupted by localized problems.", "It only works for small items."], a: 2 },
+                        { q: "What is an example of a disruption mentioned in the passage?", o: ["A popular new car model", "A surplus of electronic components", "A shortage of a single component", "A decrease in customer demand"], a: 2 },
+                        { q: "What does 'to mitigate risks' mean?", o: ["To increase the danger", "To ignore the danger", "To reduce the severity of a risk", "To create new risks"], a: 2 },
+                        { q: "(Inferential) Why do experts suggest diversifying supply chains?", o: ["To make them more complicated", "To reduce dependency on a single source", "To make products more expensive", "To employ more people in one location"], a: 1 }
+                    ]
+                }
+            ];
+             let generatedPassages = [];
+             for (let i = 0; i < 10; i++) {
+                const t = topics[i % topics.length];
+                const p = {
+                    id: i + 1,
+                    text: t.text,
+                    questions: t.questions
+                };
+                generatedPassages.push(p);
+            }
+            passages.advanced = shuffleArray(generatedPassages);
+        }
+
+        generateBeginnerContent();
+        generateIntermediateContent();
+        generateAdvancedContent();
+
+        // --- APPLICATION STATE ---
+        let currentLevel = '';
+        let currentPassageIndex = 0;
+        let score = 0;
+        let questionsAnswered = 0;
+        const levelOrder = ['beginner', 'intermediate', 'advanced'];
+        let progressState = {
+            beginner: 0,
+            intermediate: 0,
+            advanced: 0
+        };
+
+        // --- DOM ELEMENTS ---
+        const levelSelectionDiv = document.getElementById('level-selection');
+        const comprehensionToolDiv = document.getElementById('comprehension-tool');
+        const levelTitleH2 = document.getElementById('level-title');
+        const scoreSpan = document.getElementById('score');
+        const progressBar = document.getElementById('progress-bar');
+        const passageNumberSpan = document.getElementById('passage-number');
+        const passageTextP = document.getElementById('passage-text');
+        const questionsContainer = document.getElementById('questions-container');
+        const nextButton = document.getElementById('next-button');
+        const levelUpScreen = document.getElementById('level-up-screen');
+        const levelUpTitle = document.getElementById('level-up-title');
+        const finalScoreSpan = document.getElementById('final-score');
+        const nextLevelButton = document.getElementById('next-level-button');
+        const prevLevelButton = document.getElementById('prev-level-button');
+        const nextLevelToolButton = document.getElementById('next-level-tool-button');
+
+        // --- FUNCTIONS ---
+        function startLevel(level) {
+            currentLevel = level;
+            currentPassageIndex = 0;
+            // score = 0; // <-- Score now accumulates
+            updateScore();
+            levelSelectionDiv.classList.add('hidden');
+            comprehensionToolDiv.classList.remove('hidden');
+            levelTitleH2.textContent = `${level} Level`;
+            
+            // Handle nav buttons state
+            const currentLevelIndex = levelOrder.indexOf(currentLevel);
+            prevLevelButton.disabled = currentLevelIndex === 0;
+            nextLevelToolButton.disabled = currentLevelIndex === levelOrder.length - 1;
+
+            loadPassage();
+        }
+
+        function loadPassage() {
+            questionsAnswered = 0;
+            nextButton.classList.add('hidden');
+            const passageData = passages[currentLevel][currentPassageIndex];
+            passageNumberSpan.textContent = `#${currentPassageIndex + 1}`;
+            passageTextP.textContent = passageData.text;
+
+            questionsContainer.innerHTML = '';
+            passageData.questions.forEach((q, index) => {
+                const questionDiv = document.createElement('div');
+                questionDiv.id = `question-${index}`;
+                
+                // --- Answer Randomization Logic ---
+                const originalOptions = q.o;
+                const correctOptionText = originalOptions[q.a];
+                const shuffledOptions = shuffleArray([...originalOptions]);
+                const newCorrectIndex = shuffledOptions.indexOf(correctOptionText);
+                // --- End of Logic ---
+
+                questionDiv.innerHTML = `
+                    <p class="text-lg font-medium text-white mb-3">${index + 1}. ${q.q}</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        ${shuffledOptions.map((option, optionIndex) => `
+                            <button 
+                                class="option-btn w-full text-left p-4 bg-gray-700 hover:bg-gray-600 rounded-lg"
+                                onclick="selectAnswer(${index}, ${optionIndex}, ${newCorrectIndex})">
+                                ${option}
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+                questionsContainer.appendChild(questionDiv);
+            });
+            updateProgress();
+        }
+        
+        function selectAnswer(questionIndex, selectedOptionIndex, correctOptionIndex) {
+            const questionDiv = document.getElementById(`question-${questionIndex}`);
+            const buttons = questionDiv.querySelectorAll('button');
+
+            // Prevent re-answering
+            buttons.forEach(button => button.disabled = true);
+
+            const selectedButton = buttons[selectedOptionIndex];
+
+            if (selectedOptionIndex === correctOptionIndex) {
+                let pointsAwarded = 0;
+                if(currentLevel === 'beginner') pointsAwarded = 10;
+                if(currentLevel === 'intermediate') pointsAwarded = 15;
+                if(currentLevel === 'advanced') pointsAwarded = 20;
+
+                score += pointsAwarded;
+                updateScore();
+                selectedButton.classList.remove('bg-gray-700', 'hover:bg-gray-600');
+                selectedButton.classList.add('bg-green-600', 'text-white', 'font-bold');
+                animatePoints(selectedButton, pointsAwarded);
+            } else {
+                selectedButton.classList.remove('bg-gray-700', 'hover:bg-gray-600');
+                selectedButton.classList.add('bg-red-600', 'text-white', 'font-bold');
+                // Highlight the correct answer
+                buttons[correctOptionIndex].classList.remove('bg-gray-700', 'hover:bg-gray-600');
+                buttons[correctOptionIndex].classList.add('bg-green-600', 'text-white');
+            }
+            
+            questionsAnswered++;
+            if (questionsAnswered === passages[currentLevel][currentPassageIndex].questions.length) {
+                nextButton.classList.remove('hidden');
+            }
+        }
+
+        function animatePoints(buttonElement, points) {
+            const rect = buttonElement.getBoundingClientRect();
+            const pointsEl = document.createElement('div');
+            pointsEl.textContent = `+${points}`;
+            pointsEl.className = 'points-animation';
+            // Position the points in the middle of the button to start, accounting for scroll
+            pointsEl.style.left = `${window.scrollX + rect.left + (rect.width / 2) - 20}px`;
+            pointsEl.style.top = `${window.scrollY + rect.top + (rect.height / 2) - 12}px`;
+            document.body.appendChild(pointsEl);
+
+            setTimeout(() => {
+                pointsEl.remove();
+            }, 1500); // Remove after animation duration
+        }
+
+        function updateScore() {
+            scoreSpan.textContent = score;
+        }
+
+        function updateProgress() {
+            const totalPassagesOverall = passages.beginner.length + passages.intermediate.length + passages.advanced.length;
+            const passagesCompleted = progressState.beginner + progressState.intermediate + progressState.advanced;
+            const percentage = (passagesCompleted / totalPassagesOverall) * 100;
+            progressBar.style.width = `${percentage}%`;
+        }
+
+        function nextPassage() {
+            currentPassageIndex++;
+            progressState[currentLevel] = currentPassageIndex; // Update progress for the current level
+
+            if (currentPassageIndex < passages[currentLevel].length) {
+                loadPassage();
+            } else {
+                showLevelUp();
+            }
+        }
+        
+        function triggerConfetti() {
+            for (let i = 0; i < 100; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.animationDelay = Math.random() * 2 + 's';
+                const colors = ['#facc15', '#4ade80', '#60a5fa', '#f87171', '#c084fc'];
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                document.body.appendChild(confetti);
+                setTimeout(() => confetti.remove(), 3000);
+            }
+        }
+
+        function showLevelUp() {
+            finalScoreSpan.textContent = score;
+            comprehensionToolDiv.classList.add('hidden');
+            levelUpScreen.classList.remove('hidden');
+            triggerConfetti();
+
+            const currentLevelIndex = levelOrder.indexOf(currentLevel);
+            if (currentLevelIndex >= levelOrder.length - 1) {
+                // Last level completed
+                nextLevelButton.classList.add('hidden');
+                levelUpTitle.textContent = "Congratulations! You've completed all levels!";
+            } else {
+                nextLevelButton.classList.remove('hidden');
+                levelUpTitle.textContent = "Level Complete!";
+            }
+        }
+
+        function goToNextLevel() {
+            const currentLevelIndex = levelOrder.indexOf(currentLevel);
+            const nextLevel = levelOrder[currentLevelIndex + 1];
+            levelUpScreen.classList.add('hidden');
+            startLevel(nextLevel);
+        }
+
+        function goToPreviousLevel() {
+            const currentLevelIndex = levelOrder.indexOf(currentLevel);
+            if (currentLevelIndex > 0) {
+                startLevel(levelOrder[currentLevelIndex - 1]);
+            }
+        }
+        
+        function goToNextLevelFromTool() {
+            const currentLevelIndex = levelOrder.indexOf(currentLevel);
+            if (currentLevelIndex < levelOrder.length - 1) {
+                startLevel(levelOrder[currentLevelIndex + 1]);
+            }
+        }
+
+        function restartApp() {
+            levelUpScreen.classList.add('hidden');
+            levelSelectionDiv.classList.remove('hidden');
+            progressBar.style.width = '0%';
+            score = 0; // Reset score
+            updateScore();
+            // Reset progress state
+            progressState = {
+                beginner: 0,
+                intermediate: 0,
+                advanced: 0
+            };
+        }
+
+    </script>
+</body>
+</html>
+
+
+
+
